@@ -1,143 +1,160 @@
+// lib/main.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // For clipboard
 
-void main() {
-  runApp(const MyApp());
-}
+void main() => runApp(const MyApp());
 
-/// 🎬 Movie Ticket Booking App
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Movie Ticket Booking',
+      title: 'Movie Ticket Booking Demo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.redAccent),
         useMaterial3: true,
       ),
-      home: const HomePage(),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const HomeScreen(),
+        '/booking': (context) => const BookingScreen(),
+        '/result': (context) => const ResultScreen(),
+      },
     );
   }
 }
 
-/// Movie model
-class Movie {
-  final String title;
-  final String director;
-
-  const Movie({required this.title, required this.director});
-}
-
-/// Home Page displaying movies
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-
-  final List<Movie> movies = const [
-    Movie(title: "RRR", director: "S. S. Rajamouli"),
-    Movie(title: "Jawan", director: "Atlee"),
-    Movie(title: "Vikram", director: "Lokesh Kanagaraj"),
-    Movie(title: "KGF Chapter 2", director: "Prashanth Neel"),
-    Movie(title: "Leo", director: "Lokesh Kanagaraj"),
-    Movie(title: "Pushpa: The Rise", director: "Sukumar"),
-    Movie(title: "Pathaan", director: "Siddharth Anand"),
-    Movie(title: "Baahubali: The Beginning", director: "S. S. Rajamouli"),
-    Movie(title: "Drishyam 2", director: "Abhishek Pathak"),
-    Movie(title: "Chennai Express", director: "Rohit Shetty"),
-  ];
+//
+// ────────────────────────────────
+//  HOME SCREEN
+// ────────────────────────────────
+//
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Movie Ticket Booking"),
+        title: const Text('Movie Ticket Home'),
         backgroundColor: scheme.primary,
-        foregroundColor: Colors.white,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Now Showing 🎥",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: ListView.builder(
-                itemCount: movies.length,
-                itemBuilder: (context, index) {
-                  final movie = movies[index];
-                  return Card(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 3,
-                    child: ListTile(
-                      leading:
-                          const Icon(Icons.movie, color: Colors.redAccent),
-                      title: Text(movie.title),
-                      subtitle: Text("Director: ${movie.director}"),
-                    ),
-                  );
-                },
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.movie_creation_outlined,
+                  size: 100, color: Colors.redAccent),
+              const SizedBox(height: 16),
+              const Text(
+                'Welcome to Movie Ticket Booking 🎬',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
-            ),
-            const SizedBox(height: 12),
-            Center(
-              child: FilledButton.icon(
+              const SizedBox(height: 12),
+              const Text(
+                'Book tickets easily, check what’s playing, or see upcoming releases!',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                icon: const Icon(Icons.local_movies),
+                label: const Text('Book a Ticket'),
+                onPressed: () => Navigator.pushNamed(context, '/booking'),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('Now Showing'),
                 onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => BookingForm(movies: movies),
-                    ),
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Now Showing: Avengers, Inception...')),
                   );
                 },
-                icon: const Icon(Icons.local_activity),
-                label: const Text("Book Tickets"),
               ),
-            )
-          ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.schedule),
+                label: const Text('Upcoming Movies'),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Upcoming: Inside Out 2, Gladiator II...')),
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// StatefulWidget: Booking Form
-class BookingForm extends StatefulWidget {
-  final List<Movie> movies;
-  const BookingForm({super.key, required this.movies});
+//
+// ────────────────────────────────
+//  BOOKING SCREEN
+// ────────────────────────────────
+//
+class BookingScreen extends StatefulWidget {
+  const BookingScreen({super.key});
 
   @override
-  State<BookingForm> createState() => _BookingFormState();
+  State<BookingScreen> createState() => _BookingScreenState();
 }
 
-class _BookingFormState extends State<BookingForm> {
+class _BookingScreenState extends State<BookingScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _ticketsController = TextEditingController();
-
   String? _selectedMovie;
-  String _confirmationMessage = "";
+  String? _selectedTime;
+  final TextEditingController _seatController = TextEditingController();
 
-  void _submitForm() {
+  final List<String> _movies = [
+    'Avengers: Endgame',
+    'Inception',
+    'Interstellar',
+    'Oppenheimer',
+    'Inside Out 2',
+  ];
+
+  final List<String> _showTimes = [
+    '10:00 AM',
+    '1:30 PM',
+    '4:30 PM',
+    '7:00 PM',
+    '9:30 PM',
+  ];
+
+  @override
+  void dispose() {
+    _seatController.dispose();
+    super.dispose();
+  }
+
+  void _bookTicket() {
     if (_formKey.currentState!.validate()) {
-      setState(() {
-        _confirmationMessage =
-            "🎟️ Booking Confirmed!\nThank you, ${_nameController.text}!\nMovie: '$_selectedMovie'\nTickets: ${_ticketsController.text}\nEnjoy the show! 🍿";
-      });
+      final details =
+          '🎬 Movie: $_selectedMovie\n🕒 Showtime: $_selectedTime\n💺 Seat: ${_seatController.text}';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Booking submitted for $_selectedMovie")),
+        const SnackBar(content: Text('Booking Confirmed!')),
       );
+
+      // Navigate to result screen
+      Navigator.pushNamed(context, '/result', arguments: details);
     }
+  }
+
+  void _resetForm() {
+    setState(() {
+      _selectedMovie = null;
+      _selectedTime = null;
+      _seatController.clear();
+    });
   }
 
   @override
@@ -146,101 +163,151 @@ class _BookingFormState extends State<BookingForm> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Movie Ticket Booking Form"),
+        title: const Text('Book Your Ticket'),
         backgroundColor: scheme.primary,
-        foregroundColor: Colors.white,
       ),
       body: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         child: Form(
           key: _formKey,
           child: ListView(
             children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: "Full Name",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    (value == null || value.isEmpty) ? "Enter your name" : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _emailController,
-                decoration: const InputDecoration(
-                  labelText: "Email Address",
-                  border: OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Enter your email";
-                  }
-                  if (!value.contains("@")) {
-                    return "Enter a valid email";
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
+              const Text('Select Movie:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: "Select Movie",
-                  border: OutlineInputBorder(),
-                ),
-                items: widget.movies
-                    .map((movie) => DropdownMenuItem(
-                          value: movie.title,
-                          child: Text(movie.title),
-                        ))
+                value: _selectedMovie,
+                hint: const Text('Choose a movie'),
+                items: _movies
+                    .map((movie) =>
+                        DropdownMenuItem(value: movie, child: Text(movie)))
                     .toList(),
-                onChanged: (value) {
-                  setState(() {
-                    _selectedMovie = value;
-                  });
-                },
+                onChanged: (value) => setState(() => _selectedMovie = value),
                 validator: (value) =>
-                    value == null ? "Please select a movie" : null,
+                    value == null ? 'Please select a movie' : null,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              const Text('Select Showtime:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _selectedTime,
+                hint: const Text('Choose a showtime'),
+                items: _showTimes
+                    .map((time) =>
+                        DropdownMenuItem(value: time, child: Text(time)))
+                    .toList(),
+                onChanged: (value) => setState(() => _selectedTime = value),
+                validator: (value) =>
+                    value == null ? 'Please select a showtime' : null,
+              ),
+              const SizedBox(height: 16),
+              const Text('Enter Seat Number:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
               TextFormField(
-                controller: _ticketsController,
+                controller: _seatController,
                 decoration: const InputDecoration(
-                  labelText: "Number of Tickets",
+                  hintText: 'e.g., A12',
                   border: OutlineInputBorder(),
                 ),
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Enter number of tickets";
-                  }
-                  if (int.tryParse(value) == null || int.parse(value) <= 0) {
-                    return "Enter a valid number";
-                  }
-                  return null;
+                validator: (value) =>
+                    value == null || value.isEmpty ? 'Enter seat number' : null,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.confirmation_number),
+                label: const Text('Confirm Booking'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: Colors.white),
+                onPressed: _bookTicket,
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reset Form'),
+                onPressed: _resetForm,
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.local_offer),
+                label: const Text('View Offers'),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content:
+                            Text('Today’s Offer: 20% off on Oppenheimer tickets!')),
+                  );
                 },
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: _submitForm,
-                child: const Text("Book Now"),
-              ),
-              const SizedBox(height: 20),
-              if (_confirmationMessage.isNotEmpty)
-                Center(
-                  child: Text(
-                    _confirmationMessage,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: scheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+//
+// ────────────────────────────────
+//  RESULT SCREEN
+// ────────────────────────────────
+//
+class ResultScreen extends StatelessWidget {
+  const ResultScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)!.settings.arguments;
+    final String bookingInfo = (args is String) ? args : '—';
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Booking Summary'),
+        backgroundColor: scheme.primary,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Your Booking Details:',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Card(
+              elevation: 4,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: SelectableText(bookingInfo,
+                    style: const TextStyle(fontSize: 16)),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy Booking Info'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: bookingInfo));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Copied to clipboard')));
+              },
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Book Another Ticket'),
+              onPressed: () => Navigator.pushNamed(context, '/booking'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.home),
+              label: const Text('Back to Home'),
+              onPressed: () =>
+                  Navigator.popUntil(context, ModalRoute.withName('/')),
+            ),
+          ],
         ),
       ),
     );
