@@ -1,22 +1,10 @@
-
-
-
 import 'package:flutter/material.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
-// 🎬 Model class for a movie item
-class MovieItem {
-  final String title;
-  final String description;
-  final IconData icon;
-  final Color color;
-
-  const MovieItem(this.title, this.description, this.icon, this.color);
-}
-
+/// 🎬 Movie Ticket Booking App
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -26,179 +14,233 @@ class MyApp extends StatelessWidget {
       title: 'Movie Ticket Booking',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.deepOrange,
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.redAccent),
+        useMaterial3: true,
       ),
-      home: const MovieBookingScreen(),
+      home: const HomePage(),
     );
   }
 }
 
-class MovieBookingScreen extends StatefulWidget {
-  const MovieBookingScreen({super.key});
+/// Movie model
+class Movie {
+  final String title;
+  final String director;
 
-  @override
-  State<MovieBookingScreen> createState() => _MovieBookingScreenState();
+  const Movie({required this.title, required this.director});
 }
 
-class _MovieBookingScreenState extends State<MovieBookingScreen> {
-  final List<MovieItem> movies = [
-    const MovieItem("Avengers", "Action-packed superhero film", Icons.local_movies, Colors.deepOrange),
-    const MovieItem("Inception", "Mind-bending thriller", Icons.movie_filter, Colors.deepOrangeAccent),
-    const MovieItem("Interstellar", "Space exploration drama", Icons.travel_explore, Colors.orange),
-    const MovieItem("Titanic", "Romantic disaster epic", Icons.favorite, Colors.deepOrange),
-    const MovieItem("The Dark Knight", "Dark superhero saga", Icons.night_shelter, Colors.orangeAccent),
-    const MovieItem("Joker", "Psychological crime drama", Icons.sentiment_dissatisfied, Colors.deepOrange),
+/// Home Page displaying movies
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  final List<Movie> movies = const [
+    Movie(title: "RRR", director: "S. S. Rajamouli"),
+    Movie(title: "Jawan", director: "Atlee"),
+    Movie(title: "Vikram", director: "Lokesh Kanagaraj"),
+    Movie(title: "KGF Chapter 2", director: "Prashanth Neel"),
+    Movie(title: "Leo", director: "Lokesh Kanagaraj"),
+    Movie(title: "Pushpa: The Rise", director: "Sukumar"),
+    Movie(title: "Pathaan", director: "Siddharth Anand"),
+    Movie(title: "Baahubali: The Beginning", director: "S. S. Rajamouli"),
+    Movie(title: "Drishyam 2", director: "Abhishek Pathak"),
+    Movie(title: "Chennai Express", director: "Rohit Shetty"),
   ];
 
-  List<MovieItem> filteredMovies = [];
-  final TextEditingController searchController = TextEditingController();
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Movie Ticket Booking"),
+        backgroundColor: scheme.primary,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Now Showing 🎥",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView.builder(
+                itemCount: movies.length,
+                itemBuilder: (context, index) {
+                  final movie = movies[index];
+                  return Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 3,
+                    child: ListTile(
+                      leading:
+                          const Icon(Icons.movie, color: Colors.redAccent),
+                      title: Text(movie.title),
+                      subtitle: Text("Director: ${movie.director}"),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: FilledButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => BookingForm(movies: movies),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.local_activity),
+                label: const Text("Book Tickets"),
+              ),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// StatefulWidget: Booking Form
+class BookingForm extends StatefulWidget {
+  final List<Movie> movies;
+  const BookingForm({super.key, required this.movies});
 
   @override
-  void initState() {
-    super.initState();
-    filteredMovies = List.from(movies);
+  State<BookingForm> createState() => _BookingFormState();
+}
 
-    searchController.addListener(() {
-      filterMovies(searchController.text);
-    });
-  }
+class _BookingFormState extends State<BookingForm> {
+  final _formKey = GlobalKey<FormState>();
 
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
-  }
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _ticketsController = TextEditingController();
 
-  void filterMovies(String query) {
-    final search = query.toLowerCase();
-    setState(() {
-      if (search.isEmpty) {
-        filteredMovies = List.from(movies);
-      } else {
-        filteredMovies = movies.where((movie) => movie.title.toLowerCase().contains(search)).toList();
-      }
-    });
-  }
+  String? _selectedMovie;
+  String _confirmationMessage = "";
 
-  void addMovie() {
-    final newMovie = MovieItem(
-      "New Movie ${movies.length + 1}",
-      "A newly added exciting movie!",
-      Icons.movie_creation,
-      Colors.deepOrange,
-    );
-    setState(() {
-      movies.add(newMovie);
-      filteredMovies.add(newMovie);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("New movie added!")),
-    );
-  }
-
-  void bookTicket(MovieItem movie) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text("Booking ticket for ${movie.title}...")),
-    );
+  void _submitForm() {
+    if (_formKey.currentState!.validate()) {
+      setState(() {
+        _confirmationMessage =
+            "🎟️ Booking Confirmed!\nThank you, ${_nameController.text}!\nMovie: '$_selectedMovie'\nTickets: ${_ticketsController.text}\nEnjoy the show! 🍿";
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Booking submitted for $_selectedMovie")),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Movie Ticket Booking"),
-        centerTitle: true,
+        title: const Text("Movie Ticket Booking Form"),
+        backgroundColor: scheme.primary,
+        foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
+      body: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            // ✅ Properly sized image at the top
-            Container(
-              height: 100,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(
-                  'https://media.istockphoto.com/id/1177049680/vector/movie-tickets-vector-cinema-ticket-design.jpg?s=612x612&w=0&k=20&c=6gZIUIPsNas6jCs-Vh3SeX7kTu6zGFUEVZDLdQHDvCc=',
-                  fit: BoxFit.contain, // ensures the image fits properly
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: "Full Name",
+                  border: OutlineInputBorder(),
                 ),
+                validator: (value) =>
+                    (value == null || value.isEmpty) ? "Enter your name" : null,
               ),
-            ),
-            const SizedBox(height: 16),
-
-            const Text(
-              "🎬 Book Your Favorite Movie!",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: searchController,
-              decoration: InputDecoration(
-                hintText: "Search Movies",
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: filteredMovies.length,
-              itemBuilder: (context, index) {
-                final movie = filteredMovies[index];
-                return movieCard(movie);
-              },
-            ),
-            const SizedBox(height: 16),
-            Container(
-              height: 120,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.deepOrange.shade100,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(
-                child: Text(
-                  "🎟 Booking Visualization Area",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _emailController,
+                decoration: const InputDecoration(
+                  labelText: "Email Address",
+                  border: OutlineInputBorder(),
                 ),
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return "Enter your email";
+                  }
+                  if (!value.contains("@")) {
+                    return "Enter a valid email";
+                  }
+                  return null;
+                },
               ),
-            ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: addMovie,
-        backgroundColor: Colors.deepOrange,
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  Widget movieCard(MovieItem movie) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 3,
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: movie.color,
-          child: Icon(movie.icon, color: Colors.white),
-        ),
-        title: Text(movie.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(movie.description),
-        trailing: ElevatedButton(
-          onPressed: () => bookTicket(movie),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: movie.color,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                decoration: const InputDecoration(
+                  labelText: "Select Movie",
+                  border: OutlineInputBorder(),
+                ),
+                items: widget.movies
+                    .map((movie) => DropdownMenuItem(
+                          value: movie.title,
+                          child: Text(movie.title),
+                        ))
+                    .toList(),
+                onChanged: (value) {
+                  setState(() {
+                    _selectedMovie = value;
+                  });
+                },
+                validator: (value) =>
+                    value == null ? "Please select a movie" : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _ticketsController,
+                decoration: const InputDecoration(
+                  labelText: "Number of Tickets",
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return "Enter number of tickets";
+                  }
+                  if (int.tryParse(value) == null || int.parse(value) <= 0) {
+                    return "Enter a valid number";
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _submitForm,
+                child: const Text("Book Now"),
+              ),
+              const SizedBox(height: 20),
+              if (_confirmationMessage.isNotEmpty)
+                Center(
+                  child: Text(
+                    _confirmationMessage,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: scheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+            ],
           ),
-          child: const Text("Book"),
         ),
       ),
     );
